@@ -120,7 +120,7 @@ export default function NekathCard({ event, isNext }: NekathCardProps) {
 
           {/* Footer Metadata (Colors & Directions) */}
           {(event.color || event.direction || event.duration) && (
-            <div className="mt-5 flex flex-wrap gap-2.5">
+            <div className="mt-5 flex flex-col flex-wrap gap-2.5">
               {event.duration && (
                 <div className="flex items-center px-3.5 py-1.5 rounded-full bg-neutral-100/80 text-neutral-600 text-xs font-semibold backdrop-blur-md">
                   <Clock size={14} className="mr-2 opacity-70" />
