@@ -2,4 +2,6 @@
 
 @theme {
   --font-sinhala: var(--font-noto-sinhala), sans-serif;
+
+  --animate-spin-slow: spin 12s linear infinite;
 }
