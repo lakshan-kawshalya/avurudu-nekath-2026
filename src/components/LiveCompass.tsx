@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { Compass, RotateCcw, RotateCw, CheckCircle2 } from "lucide-react";
+// Added the 'X' icon for the close button
+import { Compass, RotateCcw, RotateCw, CheckCircle2, X } from "lucide-react";
 
 interface LiveCompassProps {
   targetDirectionEn: string;
@@ -50,7 +51,7 @@ export default function LiveCompass({
     } else if (!isAligned) {
       hasVibratedRef.current = false;
     }
-  }, [isAligned]); // Ensure all dependencies are declared
+  }, [isAligned]);
 
   const requestAccess = async () => {
     const OrientationAPI =
@@ -76,6 +77,15 @@ export default function LiveCompass({
       true,
     );
     window.addEventListener("deviceorientation", handleOrientation, true);
+  };
+
+  // NEW: A function to stop the compass and reset the UI
+  const stopListening = () => {
+    setIsActive(false);
+    setHeading(null);
+    hasVibratedRef.current = false;
+    window.removeEventListener("deviceorientationabsolute", handleOrientation);
+    window.removeEventListener("deviceorientation", handleOrientation);
   };
 
   const handleOrientation = (event: DeviceOrientationEvent) => {
@@ -119,39 +129,49 @@ export default function LiveCompass({
 
   const turnRight = headingDiff > 25;
 
+  // CHANGED: The active div is now a button that calls stopListening
   return (
-    <div
-      className={`flex items-center px-4 py-1.5 rounded-full transition-colors duration-300 ${
+    <button
+      onClick={stopListening}
+      className={`flex items-center justify-between px-4 py-1.5 rounded-full transition-colors duration-300 w-fit ${
         isAligned
           ? "bg-green-100 text-green-800 border border-green-300 shadow-sm shadow-green-200"
           : "bg-orange-50 text-orange-700 border border-orange-200"
       }`}
     >
-      <div className="mr-2">
-        {isAligned ? (
-          <CheckCircle2 size={16} className="text-green-600" />
-        ) : turnRight ? (
-          <RotateCw size={14} className="text-orange-500 animate-pulse" />
-        ) : (
-          <RotateCcw size={14} className="text-orange-500 animate-pulse" />
-        )}
+      <div className="flex items-center">
+        <div className="mr-2">
+          {isAligned ? (
+            <CheckCircle2 size={16} className="text-green-600" />
+          ) : turnRight ? (
+            <RotateCw size={14} className="text-orange-500 animate-pulse" />
+          ) : (
+            <RotateCcw size={14} className="text-orange-500 animate-pulse" />
+          )}
+        </div>
+
+        <span
+          className={`text-xs font-bold tracking-wide mr-3 ${language === "si" ? "font-sinhala" : ""}`}
+        >
+          {isAligned
+            ? language === "en"
+              ? `Facing ${targetDirectionEn}`
+              : `නිවැරදි දිශාවයි`
+            : turnRight
+              ? language === "en"
+                ? "Turn Right"
+                : "දකුණට හැරෙන්න"
+              : language === "en"
+                ? "Turn Left"
+                : "වමට හැරෙන්න"}
+        </span>
       </div>
 
-      <span
-        className={`text-xs font-bold tracking-wide ${language === "si" ? "font-sinhala" : ""}`}
-      >
-        {isAligned
-          ? language === "en"
-            ? `Facing ${targetDirectionEn}`
-            : `නිවැරදි දිශාවයි`
-          : turnRight
-            ? language === "en"
-              ? "Turn Right"
-              : "දකුණට හැරෙන්න"
-            : language === "en"
-              ? "Turn Left"
-              : "වමට හැරෙන්න"}
-      </span>
-    </div>
+      {/* Close Icon to indicate it's clickable */}
+      <X
+        size={14}
+        className="opacity-50 hover:opacity-100 transition-opacity"
+      />
+    </button>
   );
 }
