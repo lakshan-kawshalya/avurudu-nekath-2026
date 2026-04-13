@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
-// Added the 'X' icon for the close button
 import { Compass, RotateCcw, RotateCw, CheckCircle2, X } from "lucide-react";
 
 interface LiveCompassProps {
@@ -11,9 +9,12 @@ interface LiveCompassProps {
   language: "en" | "si";
 }
 
-interface IOSDeviceOrientationEvent extends DeviceOrientationEvent {
+interface CustomOrientationEvent extends Event {
   webkitCompassHeading?: number;
+  alpha?: number | null;
+  absolute?: boolean;
 }
+
 interface IOSDeviceOrientationEventStatic {
   requestPermission?: () => Promise<"granted" | "denied" | "default">;
 }
@@ -44,7 +45,11 @@ export default function LiveCompass({
 
   useEffect(() => {
     if (isAligned && !hasVibratedRef.current) {
-      if (typeof navigator !== "undefined" && navigator.vibrate) {
+      // The cleanest native way to check for the mobile vibration API
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.vibrate === "function"
+      ) {
         navigator.vibrate(50);
       }
       hasVibratedRef.current = true;
@@ -71,43 +76,69 @@ export default function LiveCompass({
 
   const startListening = () => {
     setIsActive(true);
-    window.addEventListener(
-      "deviceorientationabsolute",
-      handleOrientation,
-      true,
-    );
-    window.addEventListener("deviceorientation", handleOrientation, true);
+
+    const target = window as unknown as EventTarget;
+    const winProps = window as unknown as Record<string, unknown>;
+
+    if ("ondeviceorientationabsolute" in winProps) {
+      target.addEventListener(
+        "deviceorientationabsolute",
+        handleOrientation as EventListener,
+        true,
+      );
+    } else {
+      target.addEventListener(
+        "deviceorientation",
+        handleOrientation as EventListener,
+        true,
+      );
+    }
   };
 
-  // NEW: A function to stop the compass and reset the UI
   const stopListening = () => {
     setIsActive(false);
     setHeading(null);
     hasVibratedRef.current = false;
-    window.removeEventListener("deviceorientationabsolute", handleOrientation);
-    window.removeEventListener("deviceorientation", handleOrientation);
+
+    const target = window as unknown as EventTarget;
+    target.removeEventListener(
+      "deviceorientationabsolute",
+      handleOrientation as EventListener,
+    );
+    target.removeEventListener(
+      "deviceorientation",
+      handleOrientation as EventListener,
+    );
   };
 
-  const handleOrientation = (event: DeviceOrientationEvent) => {
-    const iosEvent = event as IOSDeviceOrientationEvent;
-    let currentHeading = iosEvent.webkitCompassHeading;
-    if (currentHeading === undefined && event.alpha !== null) {
-      currentHeading = 360 - event.alpha;
+  const handleOrientation = (e: Event) => {
+    const event = e as CustomOrientationEvent;
+    let currentHeading = null;
+
+    if (
+      event.webkitCompassHeading !== undefined &&
+      event.webkitCompassHeading !== null
+    ) {
+      currentHeading = event.webkitCompassHeading;
+    } else if (event.alpha !== null && event.alpha !== undefined) {
+      if (event.type === "deviceorientationabsolute" || event.absolute) {
+        currentHeading = 360 - event.alpha;
+      }
     }
-    if (currentHeading !== undefined && currentHeading !== null) {
+
+    if (currentHeading !== null) {
       setHeading(Math.round(currentHeading));
     }
   };
 
   useEffect(() => {
     return () => {
-      window.removeEventListener(
-        "deviceorientationabsolute",
-        handleOrientation,
-      );
-      window.removeEventListener("deviceorientation", handleOrientation);
+      if (isActive) {
+        stopListening();
+      }
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive]);
 
   if (error) return null;
 
@@ -129,7 +160,6 @@ export default function LiveCompass({
 
   const turnRight = headingDiff > 25;
 
-  // CHANGED: The active div is now a button that calls stopListening
   return (
     <button
       onClick={stopListening}
@@ -150,6 +180,10 @@ export default function LiveCompass({
           )}
         </div>
 
+        <span className="font-mono text-[10px] opacity-60 mr-1.5 w-7 text-right">
+          {heading !== null ? `${heading}°` : "--°"}
+        </span>
+
         <span
           className={`text-xs font-bold tracking-wide mr-3 ${language === "si" ? "font-sinhala" : ""}`}
         >
@@ -167,7 +201,6 @@ export default function LiveCompass({
         </span>
       </div>
 
-      {/* Close Icon to indicate it's clickable */}
       <X
         size={14}
         className="opacity-50 hover:opacity-100 transition-opacity"
